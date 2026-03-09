@@ -10,6 +10,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import * as bcrypt from 'bcrypt';
 import { JwtService } from '@nestjs/jwt';
 import { SignUpDto } from './dto/signup.dto';
+import { Role } from '@prisma/client';
 
 @Injectable()
 export class AuthService {
@@ -23,8 +24,8 @@ export class AuthService {
       where: { email },
     });
 
-    if (!user || user.role !== 'ADMIN') {
-      throw new UnauthorizedException('Invalid credentials');
+    if (!user || (user.role !== 'ADMIN' && user.role !== 'SUPER_ADMIN')) {
+      throw new UnauthorizedException('Invalid credentials or not an admin');
     }
 
     const match = await bcrypt.compare(password, user.password);
@@ -97,7 +98,7 @@ export class AuthService {
       data: {
         email,
         password: hashedPassword,
-        role: 'USER',
+        role: Role.PATIENT,
       },
     });
 

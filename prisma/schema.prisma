@@ -1,9 +1,6 @@
 // This is your Prisma schema file,
 // learn more about it in the docs: https://pris.ly/d/prisma-schema
 
-// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
-// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
-
 generator client {
   provider            = "prisma-client-js"
   previewFeatures     = ["clientExtensions"]
@@ -23,21 +20,180 @@ datasource db {
  */
 
 enum Role {
+  SUPER_ADMIN
   ADMIN
-  USER
+  EDITOR
+  DOCTOR
+  STAFF
+  PATIENT
+}
+
+enum Permission {
+  PENDING    // Content waiting for approval
+  APPROVED   // Content approved and active
+  REMOVED    // Content removed/deleted
+  DRAFT      // Content still being edited
+}
+
+enum AppointmentStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  COMPLETED
 }
 
 /**
  * ============================
- * USER
+ * USER MODEL
  * ============================
  */
 
 model User {
-  id       Int    @id @default(autoincrement())
-  email    String @unique
-  password String
-  role     Role   @default(USER)
+  id         Int         @id @default(autoincrement())
+  email      String      @unique
+  password   String
+  role       Role        @default(PATIENT)
+  name       String?
+  phone      String?
+  permission Permission  @default(PENDING)
+
+  // Relations
+  heroSlides     HeroSlide[]
+  surgeryEvents  SurgeryEvent[]
+  blogs          Blog[]
+  appointments   Appointment[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/**
+ * ============================
+ * 1. HERO SLIDER
+ * ============================
+ */
+
+model HeroSlide {
+  id               Int        @id @default(autoincrement())
+  imageHero        String     // Base64 image
+  titleHero        String
+  briefDescription String?
+  permission       Permission @default(PENDING)
+
+  createdById      Int
+  createdBy        User       @relation(fields: [createdById], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/**
+ * ============================
+ * 2. SURGERY EVENT
+ * ============================
+ */
+
+model SurgeryEvent {
+  id              Int        @id @default(autoincrement())
+  beforeImage     String     // Base64 image
+  afterImage      String     // Base64 image
+  surgeryName     String
+  surgeryDuration String
+  description     String?
+  permission      Permission @default(PENDING)
+
+  createdById     Int
+  createdBy       User       @relation(fields: [createdById], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/**
+ * ============================
+ * 3. BLOG
+ * ============================
+ */
+
+model Blog {
+  id          Int        @id @default(autoincrement())
+  title       String
+  content     String     // Rich text (HTML) from editor
+  excerpt     String?
+  coverImage  String?
+  permission  Permission  @default(DRAFT)
+  publishedAt DateTime?
+
+  authorId    Int
+  author      User       @relation(fields: [authorId], references: [id])
+
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+/**
+ * ============================
+ * 4. SERVICE
+ * ============================
+ */
+
+model Service {
+  id          Int    @id @default(autoincrement())
+  name        String
+  description String?
+  isActive    Boolean @default(true)
+
+  appointments  Appointment[]
+  serviceHours  ServiceHour[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/**
+ * ============================
+ * 5. SERVICE HOUR
+ * ============================
+ */
+
+model ServiceHour {
+  id          Int      @id @default(autoincrement())
+  dayOfWeek   String   // "Sunday", "Monday"
+  startTime   String   // "14:30"
+  endTime     String   // "19:30"
+  isAvailable Boolean  @default(true)
+
+  serviceId   Int
+  service     Service  @relation(fields: [serviceId], references: [id])
+
+  appointments Appointment[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/**
+ * ============================
+ * 6. APPOINTMENT
+ * ============================
+ */
+
+model Appointment {
+  id              Int              @id @default(autoincrement())
+  patientName     String
+  contactInfo     String           // Phone number
+  email           String?          // Optional
+  notes           String?
+  status          AppointmentStatus @default(PENDING)
+
+  serviceId       Int
+  service         Service          @relation(fields: [serviceId], references: [id])
+
+  serviceHourId   Int
+  serviceHour     ServiceHour      @relation(fields: [serviceHourId], references: [id])
+
+  patientId       Int?
+  patient         User?            @relation(fields: [patientId], references: [id])
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
